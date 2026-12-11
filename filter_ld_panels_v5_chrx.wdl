@@ -22,8 +22,9 @@ version 1.0
 ##     (0/2 male coding). The psam written here keeps SEX unset on purpose, so the matrix step sees the same coding.
 ##   * chrX is written as three panels per group: <panel>.chrX (non-PAR), <panel>.chrXpar1, <panel>.chrXpar2
 ##     (hg38 PAR1 10,001-2,781,479; PAR2 155,701,383-156,030,895). Variant IDs keep chrX:POS:REF:ALT.
-##   * non-PAR HWE is tested in the group's females only; failing variants are removed for everyone.
-##     PAR HWE uses all samples, as on autosomes.
+##   * non-PAR HWE is tested in the group's females only (sex set from sex_file for that test only); failing
+##     variants are removed for everyone. PAR HWE uses all samples, tested as plink PAR1/PAR2 (--split-par hg38).
+##     Both tests only produce pass lists; the written panels keep CHROM chrX and SEX unset.
 
 workflow ld_panel_filter_v5 {
     input {
@@ -213,8 +214,23 @@ AWK
                 OUTF="out/freq/${PANEL}.${REG}"
                 RANGE=""; HWEARG="--hwe ~{hwe}"
                 case "$REG" in
-                    chrXpar1) RANGE="--extract bed1 par1.bed1" ;;
-                    chrXpar2) RANGE="--extract bed1 par2.bed1" ;;
+                    chrXpar1|chrXpar2)
+                        # PAR HWE on all samples. plink2 skips HWE on chrX when no sex is known, so test the
+                        # PAR as plink's PAR1/PAR2 (diploid in everyone) and keep the passing IDs.
+                        PARCODE=PAR1; [ "$REG" = "chrXpar2" ] && PARCODE=PAR2
+                        ./plink2 \
+                            --pgen "${TMP}.pgen" --pvar "${TMP}.trim.pvar" --psam "${TMP}.psam" \
+                            $EXCL --split-par hg38 --chr "$PARCODE" \
+                            --rm-dup force-first \
+                            --max-alleles 2 \
+                            --hwe ~{hwe} \
+                            --write-snplist \
+                            --threads ~{cpu} \
+                            --memory ~{plink_mem_mb} \
+                            --out "tmp/${PANEL}.${REG}.hwe_all"
+                        RANGE="--extract tmp/${PANEL}.${REG}.hwe_all.snplist"
+                        HWEARG=""
+                        ;;
                     chrX)
                         RANGE="--exclude bed1 par.bed1"
                         # non-PAR HWE in females only (males are coded homozygous and would fail everywhere)
@@ -222,6 +238,7 @@ AWK
                             --pgen "${TMP}.pgen" --pvar "${TMP}.trim.pvar" --psam "${TMP}.psam" \
                             $EXCL --exclude bed1 par.bed1 \
                             --keep "tmp/${PANEL}.chrX.females" \
+                            --update-sex "$SEXF" \
                             --rm-dup force-first \
                             --max-alleles 2 \
                             --hwe ~{hwe} \
@@ -288,10 +305,12 @@ AWK
 
             cp "${TMP}.star.txt" "out/lists/${PANEL}.chr~{chrom}.star.txt"
             cp "${TMP}.log" "out/${PANEL}.chr~{chrom}.split.log"
-            if [ "$IS_X" -eq 1 ] && [ -f "tmp/${PANEL}.chrX.hwe_females.log" ]; then
-                cp "tmp/${PANEL}.chrX.hwe_females.log" "out/${PANEL}.chrX.hwe_females.log"
+            if [ "$IS_X" -eq 1 ]; then
+                for L in tmp/"${PANEL}".chrX.hwe_females.log tmp/"${PANEL}".chrXpar1.hwe_all.log tmp/"${PANEL}".chrXpar2.hwe_all.log; do
+                    if [ -f "$L" ]; then cp "$L" "out/$(basename "$L")"; fi
+                done
             fi
-            rm -f "${TMP}".* tmp/"${PANEL}".chrX.*
+            rm -f "${TMP}".* tmp/"${PANEL}".chrX*
             echo "=== panel ${PANEL} done  $(date -u +%FT%TZ) ==="
         done < ~{write_lines(keeps)}
 
