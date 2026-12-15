@@ -258,7 +258,8 @@ task make_covar {
   command <<<
     set -euo pipefail
     mkdir -p env && tar -xzf ~{summit_env_tar} -C env
-    source env/bin/activate && conda-unpack
+    export PATH="$PWD/env/bin:$PATH"   # put the packed env first; no activate (it trips set -u)
+    conda-unpack
     python3 <<'EOF'
 import ast
 import pandas as pd
@@ -311,7 +312,8 @@ task make_annot {
   command <<<
     set -euo pipefail
     mkdir -p env && tar -xzf ~{summit_env_tar} -C env
-    source env/bin/activate && conda-unpack
+    export PATH="$PWD/env/bin:$PATH"   # put the packed env first; no activate (it trips set -u)
+    conda-unpack
     python3 <<'EOF'
 import gzip
 import os
@@ -445,7 +447,8 @@ task summit {
   command <<<
     set -euo pipefail
     mkdir -p env && tar -xzf ~{summit_env_tar} -C env
-    source env/bin/activate && conda-unpack
+    export PATH="$PWD/env/bin:$PATH"   # put the packed env first; no activate (it trips set -u)
+    conda-unpack
     mkdir -p geno out
     ln -s ~{pgen} geno/panel.pgen
     ln -s ~{pvar} geno/panel.pvar
