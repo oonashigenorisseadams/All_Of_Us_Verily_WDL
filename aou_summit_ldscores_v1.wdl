@@ -32,6 +32,7 @@ workflow aou_summit_ldscores_v1 {
     Int nvecs = 500                  # normal-score run (matches the existing anc_*.gw.log runs)
     Int annot_nvecs = 1000           # annotated run; the SUMMIT paper used >= 10,000 for multi-component models
     Int n_maf_bins = 10              # within-panel MAF bins added as annotation columns (0 = none)
+    Array[String] maf_adjust = ["alleleage"]   # value annotations to standardize within MAF bins (as baseline-LD's MAF_Adj_* columns)
     Int step_size = 512
     Int seed = 20260910
     Int summit_threads = 8
@@ -105,6 +106,7 @@ workflow aou_summit_ldscores_v1 {
           afreq = merge_panel.afreq,
           beds = annot_beds,
           n_maf_bins = n_maf_bins,
+          maf_adjust = maf_adjust,
           docker = env_docker,
         summit_env_tar = summit_env_tar
       }
@@ -305,6 +307,7 @@ task make_annot {
     File afreq
     Array[File] beds
     Int n_maf_bins
+    Array[String] maf_adjust
     File summit_env_tar
     String docker
   }
@@ -396,11 +399,29 @@ for bed in beds:
     print(f"{name} ({kind}): {int((col != 0).sum())} of {len(v)} variants nonzero")
 
 n_bins = ~{n_maf_bins}
+maf_adjust = [a for a in "~{sep="," maf_adjust}".split(",") if a]
+f = read_plink_table("~{afreq}", ["ID", "ALT_FREQS"]).set_index("ID")["ALT_FREQS"]
+maf = np.minimum(f, 1 - f).reindex(v["SNP"]).to_numpy()
+assert not np.isnan(maf).any(), "variants missing from afreq"
+bins = pd.qcut(maf, n_bins if n_bins > 0 else 10, labels=False, duplicates="drop")
+
+# MAF-adjust value annotations: within each MAF bin, standardize the variants that have a value
+# (mean 0, SD 1); variants without a value stay 0, i.e. the bin average.
+for name in maf_adjust:
+    assert name in out.columns, f"maf_adjust: no annotation named {name}"
+    raw = out[name].to_numpy(dtype=np.float64)
+    adj = np.zeros(len(raw), dtype=np.float32)
+    has = raw != 0
+    for i in range(int(bins.max()) + 1):
+        m = has & (bins == i)
+        if m.sum() > 1:
+            sd = raw[m].std()
+            adj[m] = (raw[m] - raw[m].mean()) / sd if sd > 0 else 0.0
+    out[name] = adj
+    print(f"{name}: MAF-adjusted within {int(bins.max()) + 1} bins "
+          f"({int(has.sum())} variants with a value; adjusted range {adj.min():.2f} to {adj.max():.2f})")
+
 if n_bins > 0:
-    f = read_plink_table("~{afreq}", ["ID", "ALT_FREQS"]).set_index("ID")["ALT_FREQS"]
-    maf = np.minimum(f, 1 - f).reindex(v["SNP"]).to_numpy()
-    assert not np.isnan(maf).any(), "variants missing from afreq"
-    bins = pd.qcut(maf, n_bins, labels=False, duplicates="drop")
     for i in range(int(bins.max()) + 1):
         out[f"MAFbin{i + 1}"] = (bins == i).astype(np.int8)
     print(f"added {int(bins.max()) + 1} within-panel MAF bins")
