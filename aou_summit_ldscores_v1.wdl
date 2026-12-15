@@ -259,6 +259,7 @@ task make_covar {
     set -euo pipefail
     mkdir -p env && tar -xzf ~{summit_env_tar} -C env
     export PATH="$PWD/env/bin:$PATH"   # put the packed env first; no activate (it trips set -u)
+    export LD_LIBRARY_PATH="$PWD/env/lib:${LD_LIBRARY_PATH:-}"
     conda-unpack
     python3 <<'EOF'
 import ast
@@ -307,13 +308,13 @@ task make_annot {
     String docker
   }
 
-  File bed_list = write_lines(beds)
-
   command <<<
     set -euo pipefail
     mkdir -p env && tar -xzf ~{summit_env_tar} -C env
     export PATH="$PWD/env/bin:$PATH"   # put the packed env first; no activate (it trips set -u)
+    export LD_LIBRARY_PATH="$PWD/env/lib:${LD_LIBRARY_PATH:-}"
     conda-unpack
+    printf '%s\n' ~{sep=" " beds} > bed_list.txt
     python3 <<'EOF'
 import gzip
 import os
@@ -360,7 +361,7 @@ def read_bed(path):
     return b, is_value
 
 
-beds = [b for b in open("~{bed_list}").read().split("\n") if b]
+beds = [b for b in open("bed_list.txt").read().split("\n") if b]
 for bed in beds:
     name = re.sub(r"\.bed(\.gz)?$", "", os.path.basename(bed))
     b, is_value = read_bed(bed)
@@ -448,6 +449,7 @@ task summit {
     set -euo pipefail
     mkdir -p env && tar -xzf ~{summit_env_tar} -C env
     export PATH="$PWD/env/bin:$PATH"   # put the packed env first; no activate (it trips set -u)
+    export LD_LIBRARY_PATH="$PWD/env/lib:${LD_LIBRARY_PATH:-}"
     conda-unpack
     mkdir -p geno out
     ln -s ~{pgen} geno/panel.pgen
