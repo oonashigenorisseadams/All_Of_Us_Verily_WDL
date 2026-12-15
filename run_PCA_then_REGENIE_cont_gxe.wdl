@@ -257,23 +257,23 @@ workflow pca_then_regenie {
     File famfile
     String covariates
     String phenos
-    String outprefix_pca
-    Int cpu_pca
-    Int mem_pca
-    Int threads_pca
-    String outprefix_step1
-    Int cpu1
-    Int mem1
-    Int threads1
+    String outprefix_pca = "regenie_pca"
+    Int cpu_pca = 16
+    Int mem_pca = 64
+    Int threads_pca = 16
+    String outprefix_step1 = "regenie_step1"
+    Int cpu1 = 16
+    Int mem1 = 64
+    Int threads1 = 16
     Array[File] bgen_files
     Array[File] sample_files
-    Array[String] chr_names
-    String outprefix_step2_base
-    Int min_mac
-    Float min_info
-    Int cpu2
-    Int mem2
-    Int threads2
+    Array[String] chr_names = ["chr1","chr2","chr3","chr4","chr5","chr6","chr7","chr8","chr9","chr10","chr11","chr12","chr13","chr14","chr15","chr16","chr17","chr18","chr19","chr20","chr21","chr22"]
+    String outprefix_step2_base = "regenie_step2"
+    Int min_mac = 5
+    Float min_info = 0.0
+    Int cpu2 = 8
+    Int mem2 = 32
+    Int threads2 = 8
     String? catCovarList
     String? interaction
   }
