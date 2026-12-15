@@ -39,6 +39,7 @@ workflow aou_summit_ldscores_v1 {
     Int summit_memory_gb = 32
 
     String docker = "ubuntu@sha256:2edbbc5dc405e9612ba3584ce95480277e3eb374407b5505fe26f17df77c7dbc"   # same as filter_ld_panels_v4
+    String env_docker = "ubuntu:24.04"   # tasks that run the packed SUMMIT env; SUMMIT's compiled module needs glibc >= 2.38
   }
 
   Boolean run_annot = length(annot_beds) > 0
@@ -73,7 +74,7 @@ workflow aou_summit_ldscores_v1 {
         panel = panel_names[i],
         keep = keep_files[i],
         ancestry_preds = ancestry_preds,
-        docker = docker,
+        docker = env_docker,
         summit_env_tar = summit_env_tar
     }
 
@@ -91,7 +92,7 @@ workflow aou_summit_ldscores_v1 {
           threads = summit_threads,
           target_mem_gb = summit_target_mem_gb,
           memory_gb = summit_memory_gb,
-          docker = docker,
+          docker = env_docker,
           summit_env_tar = summit_env_tar
       }
     }
@@ -104,7 +105,7 @@ workflow aou_summit_ldscores_v1 {
           afreq = merge_panel.afreq,
           beds = annot_beds,
           n_maf_bins = n_maf_bins,
-          docker = docker,
+          docker = env_docker,
         summit_env_tar = summit_env_tar
       }
 
@@ -122,7 +123,7 @@ workflow aou_summit_ldscores_v1 {
           threads = summit_threads,
           target_mem_gb = summit_target_mem_gb,
           memory_gb = summit_memory_gb,
-          docker = docker,
+          docker = env_docker,
         summit_env_tar = summit_env_tar
       }
     }
