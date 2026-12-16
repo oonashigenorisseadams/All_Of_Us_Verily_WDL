@@ -135,6 +135,7 @@ task step1 {
       ~{"--catCovarList " + catCovarList} \
       --bsize 1000 \
       --lowmem \
+      --force-step1 \
       --threads ~{threads} \
       --out ~{outprefix}
   >>>
