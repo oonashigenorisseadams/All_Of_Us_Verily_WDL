@@ -120,14 +120,19 @@ task step1 {
     echo "regenie version check:"
     ~{regenie_bin} --version || true
 
-    echo "Applying variant keeplist (--extract): ~{keeplist}"
-    wc -l ~{keeplist}
+    # Step 1: autosomes only. Non-autosomal variants (e.g. chrY) can have zero variance
+    # after residualizing and make regenie abort in step 1.
+    awk 'NR==FNR {k[$1]=1; next} {c=$1; sub(/^chr/,"",c); if (c ~ /^([1-9]|1[0-9]|2[0-2])$/ && ($2 in k)) print $2}' \
+      ~{keeplist} ~{bimfile} > step1_autosomes.snplist
+
+    echo "Applying variant keeplist (--extract): step1_autosomes.snplist (from ~{keeplist})"
+    wc -l ~{keeplist} step1_autosomes.snplist
 
     ~{regenie_bin} \
       --step 1 \
       --bed ~{sub(bedfile, "\.bed$", "")} \
       --ref-first \
-      --extract ~{keeplist} \
+      --extract step1_autosomes.snplist \
       --phenoFile ~{phenocovar_file} \
       --phenoColList ~{phenos} \
       --covarFile ~{phenocovar_file} \
